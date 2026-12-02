@@ -1,2 +1,2 @@
-# -voxel-city
+# voxel-city
 My 3D voxel-city
