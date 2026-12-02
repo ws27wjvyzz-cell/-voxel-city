@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxel Stadium 2.0</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;
+ background:#080d18;color:white;
+ font-family:Arial,sans-serif
+}
+header{
+ position:absolute;top:15px;width:100%;
+ text-align:center;z-index:5;
+ pointer-events:none
+}
+header h1{margin:0;font-size:25px}
+header p{color:#b8c6d9;font-size:12px}
+#score{
+ position:absolute;top:100px;left:50%;
+ transform:translateX(-50%);
+ background:#101d2d;
+ border:2px solid #4c9b83;
+ border-radius:12px;
+ padding:10px 22px;
+ text-align:center;z-index:5;
+ font-weight:bold;
+ white-space:nowrap;
+}
+#score small{display:block;color:#8ce2bd;margin-bottom:5px}
+nav{
+ position:absolute;bottom:18px;width:100%;
+ display:flex;justify-content:center;
+ gap:7px;z-index:5;flex-wrap:wrap
+}
+button{
+ border:1px solid #46627f;
+ background:#1d3454;color:white;
+ border-radius:12px;padding:12px;
+ font-size:13px
+}
+button:active{background:#258d69}
+</style>
+
+<script type="importmap">
+{
+ "imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+ }
+}
+</script>
+</head>
+
+<body>
+
+<header>
+<h1>🏟️ VOXEL STADIUM</h1>
+<p>THE ULTIMATE FOOTBALL EXPERIENCE</p>
+</header>
+
+<div id="score">
+<small>LIVE MATCH</small>
+<span>HOME 2 - 1 AWAY</span>
+</div>
+
+<nav>
+<button onclick="resetView()">↺ إعادة</button>
+<button onclick="toggleRotation()">🔄 دوران</button>
+<button onclick="toggleLights()">💡 الأضواء</button>
+<button onclick="toggleDay()">🌞 ليل / نهار</button>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x080d18);
+scene.fog=new THREE.Fog(0x080d18,65,120);
+
+const camera=new THREE.PerspectiveCamera(
+50,innerWidth/innerHeight,.1,300
+);
+camera.position.set(43,35,48);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.2;
+document.body.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.target.set(0,4,0);
+controls.minDistance=15;
+controls.maxDistance=100;
+controls.maxPolarAngle=Math.PI/2.05;
+controls.autoRotate=true;
+controls.autoRotateSpeed=.4;
+
+const ambient=new THREE.HemisphereLight(0xc7dcff,0x17271d,1.8);
+scene.add(ambient);
+
+const sun=new THREE.DirectionalLight(0xffffff,2.5);
+sun.position.set(20,45,20);
+sun.castShadow=true;
+scene.add(sun);
+
+function material(color,emissive=0){
+ return new THREE.MeshStandardMaterial({
+  color,
+  roughness:.85,
+  emissive,
+  emissiveIntensity:.8
+ });
+}
+
+const grass=material(0x24864e);
+const darkGrass=material(0x1d7043);
+const white=material(0xffffff);
+const concrete=material(0x354257);
+const black=material(0x101b2b);
+const blue=material(0x245b9b);
+const red=material(0xb52e43);
+const gold=material(0xffd36d,0xffa52c);
+
+const box=new THREE.BoxGeometry(1,1,1);
+
+function cube(x,y,z,w,h,d,mat){
+ const m=new THREE.Mesh(box,mat);
+ m.position.set(x,y,z);
+ m.scale.set(w,h,d);
+ m.castShadow=true;
+ m.receiveShadow=true;
+ scene.add(m);
+ return m;
+}
+
+// أرضية الملعب
+cube(0,-.7,0,78,1,68,black);
+cube(0,-.08,0,39,.2,25,grass);
+
+// خطوط العشب
+for(let i=0;i<9;i++){
+ cube(-17+i*4.25,.04,0,4.1,.02,24,
+ i%2?grass:darkGrass);
+}
+
+// خطوط الملعب
+function line(x,z,w,d){
+ cube(x,.09,z,w,.035,d,white);
+}
+line(0,-12,39,.12);
+line(0,12,39,.12);
+line(-19.5,0,.12,24);
+line(19.5,0,.12,24);
+line(0,0,.1,24);
+
+// دائرة المنتصف
+const circle=new THREE.Mesh(
+ new THREE.TorusGeometry(4,.07,8,64),
+ new THREE.MeshBasicMaterial({color:0xffffff})
+);
+circle.rotation.x=Math.PI/2;
+circle.position.y=.12;
+scene.add(circle);
+
+// مناطق الجزاء
+for(const side of [-1,1]){
+ line(side*14,0,.1,10);
+ line(side*16.5,-5,5,.1);
+ line(side*16.5,5,5,.1);
+}
+
+// المرمى
+function goal(x){
+ const m=white;
+ cube(x,1.5,-2.5,.18,3,.18,m);
+ cube(x,1.5,2.5,.18,3,.18,m);
+ cube(x,3,0,.18,.18,5,m);
+}
+goal(-19.5);
+goal(19.5);
+
+// المدرجات الجانبية
+const seats=[
+ material(0x245b9b),
+ material(0x173e72),
+ material(0xd5dbe6),
+ material(0xb52e43),
+ material(0x318b73)
+];
+
+for(const side of [-1,1]){
+ for(let row=0;row<10;row++){
+  for(let i=0;i<36;i++){
+   const x=-19+i*1.08;
+   const z=side*(15+row*1.25);
+   const color=seats[Math.floor(Math.random()*seats.length)];
+   cube(x,1+row*.8,z,1,.65,1,color);
+  }
+ }
+}
+
+// مدرجات خلف المرمى
+for(const side of [-1,1]){
+ for(let row=0;row<9;row++){
+  for(let i=0;i<21;i++){
+   const z=-13+i*1.3;
+   cube(
+    side*(22+row*1.15),
+    1+row*.8,z,
+    1,.65,1.1,
+    seats[Math.floor(Math.random()*seats.length)]
+   );
+  }
+ }
+}
+
+// الجمهور
+const crowd=[
+ material(0xf4f1e9),
+ material(0xe6b84c),
+ material(0xe24f5b),
+ material(0x52a6d9),
+ material(0x68b47e)
+];
+
+for(const side of [-1,1]){
+ for(let row=0;row<7;row++){
+  for(let i=0;i<42;i++){
+   cube(
+    -20+i*.95,
+    1.5+row*.8,
+    side*(15.7+row*1.25),
+    .28,.35,.28,
+    crowd[Math.floor(Math.random()*crowd.length)]
+   );
+  }
+ }
+}
+
+// أعلام النادي
+function flag(x,z,color){
+ cube(x,3,z,.12,6,.12,white);
+ cube(x+.8,5,z,1.5,1,color);
+}
+flag(-26,-15,red);
+flag(26,-15,blue);
+flag(-26,15,blue);
+flag(26,15,red);
+
+// لوحة النتائج
+cube(0,12,-19,9,4,.7,black);
+cube(0,12,-18.55,8.2,3.2,.08,
+ material(0x12604e,0x168d6d));
+
+// كشافات الملعب
+const stadiumLights=[];
+
+for(const x of [-27,27]){
+ for(const z of [-19,19]){
+  cube(x,9,z,.35,18,.35,concrete);
+  cube(x,18,z,3,.5,2,gold);
+
+  const light=new THREE.PointLight(0xfff2d0,65,45);
+  light.position.set(x,17,z);
+  scene.add(light);
+  stadiumLights.push(light);
+ }
+}
+
+// لاعبين مكعبات
+const skin=material(0xe9b58c);
+const kitHome=material(0xf2f2f2);
+const kitAway=material(0x193eaa);
+const boots=material(0x111111);
+
+function player(x,z,kit){
+ cube(x,.65,z,.55,.8,.4,kit);
+ cube(x,1.25,z,.4,.4,.4,skin);
+ cube(x-.15,.12,z,.15,.5,.2,boots);
+ cube(x+.15,.12,z,.15,.5,.2,boots);
+}
+
+[
+ [-5,-4,kitHome],
+ [-2,4,kitHome],
+ [-8,1,kitHome],
+ [4,-4,kitAway],
+ [7,3,kitAway],
+ [9,-1,kitAway],
+ [1,0,kitAway]
+].forEach(p=>player(...p));
+
+// كرة القدم
+const ball=new THREE.Mesh(
+ new THREE.SphereGeometry(.65,24,24),
+ new THREE.MeshStandardMaterial({color:0xffffff})
+);
+ball.position.set(0,.8,0);
+scene.add(ball);
+
+// نجوم السماء
+const starGeometry=new THREE.BufferGeometry();
+const positions=[];
+
+for(let i=0;i<450;i++){
+ const a=Math.random()*Math.PI*2;
+ const r=60+Math.random()*50;
+ positions.push(
+  Math.cos(a)*r,
+  20+Math.random()*50,
+  Math.sin(a)*r
+ );
+}
+starGeometry.setAttribute(
+ 'position',
+ new THREE.Float32BufferAttribute(positions,3)
+);
+
+scene.add(new THREE.Points(
+ starGeometry,
+ new THREE.PointsMaterial({color:0xffffff,size:.2})
+));
+
+// تحكم الكاميرا
+window.resetView=()=>{
+ camera.position.set(43,35,48);
+ controls.target.set(0,4,0);
+ controls.update();
+};
+
+window.toggleRotation=()=>{
+ controls.autoRotate=!controls.autoRotate;
+};
+
+let lightsOn=true;
+window.toggleLights=()=>{
+ lightsOn=!lightsOn;
+ stadiumLights.forEach(l=>l.visible=lightsOn);
+};
+
+let day=false;
+window.toggleDay=()=>{
+ day=!day;
+ scene.background.set(day?0x85b9df:0x080d18);
+ scene.fog.color.set(day?0x85b9df:0x080d18);
+ sun.intensity=day?3.5:2.5;
+ ambient.intensity=day?2.3:1.8;
+};
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+function animate(){
+ requestAnimationFrame(animate);
+ controls.update();
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
